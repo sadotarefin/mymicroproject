@@ -35,7 +35,8 @@ public class UserService {
     @Cacheable(value = "users", key = "#id")
     public Mono<UserResponse> getUserById(Long id) {
         return userRepository.findById(id)
-                .map(this::toResponse);
+                .map(this::toResponse)
+                .cache(); // ensures result caching inside Mono
     }
 
     public Flux<UserResponse> getAllUsers() {
@@ -53,7 +54,6 @@ public class UserService {
                 user.getId(),
                 user.getName(),
                 user.getEmail(),
-                user.getCreatedAt()
-        );
+                user.getCreatedAt());
     }
 }
