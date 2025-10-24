@@ -1,6 +1,9 @@
 spring:
   application:
     name: userapi
+
+  cache:
+    type: redis
   
   # R2DBC Configuration (Reactive)
   r2dbc:
@@ -34,6 +37,11 @@ spring:
 
 server:
   port: 8080
+
+logging:
+  level:
+    org.springframework.data.redis: DEBUG
+
 
 management:
   endpoints:

@@ -6,12 +6,12 @@ import com.example.userapi.entity.User;
 import com.example.userapi.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.cache.annotation.CacheEvict;
-import org.springframework.cache.annotation.Cacheable;
+import org.springframework.cache.annotation.CacheEvict; 
+import org.springframework.data.redis.core.ReactiveRedisTemplate;
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
-
+import java.time.Duration;
 import java.time.LocalDateTime;
 
 @Service
@@ -19,6 +19,7 @@ import java.time.LocalDateTime;
 @Slf4j
 public class UserService {
     private final UserRepository userRepository;
+    private final ReactiveRedisTemplate<String, UserResponse> redisTemplate;
 
     public Mono<UserResponse> createUser(UserRequest request) {
         User user = new User();
@@ -32,12 +33,24 @@ public class UserService {
                 .map(this::toResponse);
     }
 
-    @Cacheable(value = "users", key = "#id")
     public Mono<UserResponse> getUserById(Long id) {
-        return userRepository.findById(id)
-                .map(this::toResponse)
-                .cache(); // ensures result caching inside Mono
-    }
+    String key = "users::" + id;
+
+    return redisTemplate.opsForValue().get(key)
+            .cast(UserResponse.class)
+            .doOnNext(cached -> log.info("Redis cache hit for key {}: {}", key, cached))
+            .switchIfEmpty(
+                    userRepository.findById(id)
+                            .map(this::toResponse)
+                            .flatMap(u -> redisTemplate.opsForValue()
+                                    .set(key, u, Duration.ofMinutes(10))
+                                    .doOnSuccess(ok -> log.info("Saved key {} to Redis: {}", key, u))
+                                    .thenReturn(u)
+                            )
+                            .doOnNext(u -> log.info("DB cache miss for key {}: {}", key, u))
+            );
+}
+
 
     public Flux<UserResponse> getAllUsers() {
         return userRepository.findAll()
@@ -56,4 +69,5 @@ public class UserService {
                 user.getEmail(),
                 user.getCreatedAt());
     }
+
 }
