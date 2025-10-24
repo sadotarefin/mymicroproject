@@ -1,0 +1,4 @@
+rootProject.name = 'mymicroproject'
+
+include 'api'
+include 'microservices:userapi'
